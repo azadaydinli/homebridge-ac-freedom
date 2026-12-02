@@ -426,7 +426,9 @@ class AcFreedomAccessory {
 
   async pollCloud() {
     try {
-      const params = await this._cloudApi.getDeviceParams(this._cloudDevice);
+      const deviceParams = await this._cloudApi.getDeviceParams(this._cloudDevice, ['envtemp']);
+      const ambientParams = await this._cloudApi.getDeviceParams(this._cloudDevice, ['mode']);
+      const params = { ...deviceParams, ...ambientParams };
       if (!params) return;
 
       this.state.power       = !!params[CLOUD.POWER];
@@ -445,6 +447,7 @@ class AcFreedomAccessory {
       this.state.comfwind    = !!params[CLOUD.COMFWIND];
       this.state.display     = !!params[CLOUD.DISPLAY];
     } catch (err) {
+      this.log.warn("CLOUD ERROR: %s", err.message);
       if (err.message?.includes('server busy')) return;
       if (err.message?.includes('token')) {
         const creds = this._cloudCreds;
@@ -496,6 +499,12 @@ class AcFreedomAccessory {
       }[this.state.mode] ?? C.CurrentHeaterCoolerState.IDLE;
       this.heaterCooler.updateCharacteristic(C.CurrentHeaterCoolerState, hcState);
     }
+
+    const targetMode = {
+      [CLOUD_MODE.HEAT]: C.TargetHeaterCoolerState.HEAT,
+      [CLOUD_MODE.COOL]: C.TargetHeaterCoolerState.COOL,
+    }[this.state.mode] ?? C.TargetHeaterCoolerState.AUTO;
+    this.heaterCooler.updateCharacteristic(C.TargetHeaterCoolerState, targetMode);
 
     const snapped = Math.round(this.state.targetTemp);
     this.heaterCooler.updateCharacteristic(C.CurrentTemperature,           this.state.currentTemp);
